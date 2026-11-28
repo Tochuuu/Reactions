@@ -526,6 +526,9 @@ public final class ReactionsNetworking {
         buf.writeByte(config.rightEyelidColorY());
         buf.writeByte(config.rightEyelidColorSkinLayer().ordinal());
         buf.writeBoolean(config.rightEyelidIsMain());
+        buf.writeInt(config.animationSettings().flags());
+        buf.writeShort(config.animationSettings().blinkIntervalTicks());
+        buf.writeByte(config.animationSettings().blinkDurationTicks());
     }
 
     private static RemoteEyeConfig readUpdateBody(RegistryFriendlyByteBuf buf) {
@@ -570,7 +573,8 @@ public final class ReactionsNetworking {
                 eyelidColorX,
                 eyelidColorY,
                 ReactionsClientConfig.EyeSkinLayer.BASE,
-                false
+                false,
+                ReactionsClientConfig.AnimationSettings.DEFAULT
             );
         }
 
@@ -629,6 +633,10 @@ public final class ReactionsNetworking {
             rightEyelidColorSkinLayer = ReactionsClientConfig.EyeSkinLayer.fromNetwork(buf.readUnsignedByte());
             rightEyelidIsMain = buf.readBoolean();
         }
+        ReactionsClientConfig.AnimationSettings animations = ReactionsClientConfig.AnimationSettings.DEFAULT;
+        if (buf.readableBytes() >= 7) {
+            animations = new ReactionsClientConfig.AnimationSettings(buf.readInt(), buf.readUnsignedShort(), buf.readUnsignedByte());
+        }
 
         return new RemoteEyeConfig(
             playerId,
@@ -660,7 +668,8 @@ public final class ReactionsNetworking {
             rightEyelidColorX,
             rightEyelidColorY,
             rightEyelidColorSkinLayer,
-            rightEyelidIsMain
+            rightEyelidIsMain,
+            animations
         );
     }
 
@@ -707,7 +716,8 @@ public final class ReactionsNetworking {
             config.rightEyelidColorX(),
             config.rightEyelidColorY(),
             config.rightEyelidColorSkinLayer(),
-            config.rightEyelidIsMain()
+            config.rightEyelidIsMain(),
+            config.animationSettings()
         );
     }
 
@@ -977,7 +987,8 @@ public final class ReactionsNetworking {
                 config.rightEyelidColorX,
                 config.rightEyelidColorY,
                 config.rightEyelidColorSkinLayer,
-                config.rightEyelidIsMain
+                config.rightEyelidIsMain,
+                config.animationSettings()
             );
         }
 

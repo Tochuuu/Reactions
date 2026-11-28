@@ -16,6 +16,7 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Predicate;
 
 public final class ReactionsClientConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -254,6 +255,71 @@ public final class ReactionsClientConfig {
 
     private static String playerKey(String playerName) {
         return playerName.trim().toLowerCase(Locale.ROOT);
+    }
+
+    public AnimationSettings animationSettings() {
+        int flags = 0;
+        for (Animation animation : Animation.values()) {
+            if (animation.setting.test(this)) {
+                flags |= animation.mask;
+            }
+        }
+        return new AnimationSettings(flags, blinkIntervalTicks, blinkDurationTicks);
+    }
+
+    public AnimationSettings animationSettings(RemoteEyeConfig remote) {
+        return remote == null ? animationSettings() : remote.animationSettings();
+    }
+
+    // Bit numbers are part of the network format; append new animations without reordering them.
+    public enum Animation {
+        BLINKING(0, c -> c.animateBlinking),
+        IDLE_LOOKING(1, c -> c.animateIdleLooking),
+        IDLE_LOOK_BLINKING(2, c -> c.animateIdleLookBlinking),
+        TIRED(3, c -> c.animateAfk),
+        LOW_HEALTH(4, c -> c.animateLowHealth),
+        SLEEPING(5, c -> c.animateSleeping),
+        SPYGLASS(6, c -> c.animateSpyglass),
+        SUN_SQUINT(7, c -> c.animateSunSquint),
+        DAMAGE(8, c -> c.animateDamage),
+        FALLING(9, c -> c.animateFalling),
+        LANDING(10, c -> c.animateLanding),
+        BLOCK_FOCUS(11, c -> c.animateBlockFocus),
+        VEHICLE_LOOK(12, c -> c.animateVehicleLook),
+        EATING(13, c -> c.animateEating),
+        DRINKING(14, c -> c.animateDrinking),
+        HORN(15, c -> c.animateHorn),
+        ADVANCEMENTS(16, c -> c.animateAdvancements),
+        MANUAL_CLOSING(17, c -> c.animateManualClosing),
+        MANUAL_SQUINTING(18, c -> c.animateManualSquinting),
+        MANUAL_WIDENING(19, c -> c.animateManualWidening),
+        MANUAL_LOOKING(20, c -> c.animateManualLooking),
+        BOW_SQUINT(21, c -> c.animateBowShooting),
+        SKEPTICAL(22, c -> c.animateSkepticalExpression),
+        MOUTH(23, c -> c.animateMouth);
+
+        private final int mask;
+        private final Predicate<ReactionsClientConfig> setting;
+
+        Animation(int bit, Predicate<ReactionsClientConfig> setting) {
+            this.mask = 1 << bit;
+            this.setting = setting;
+        }
+    }
+
+    public record AnimationSettings(int flags, int blinkIntervalTicks, int blinkDurationTicks) {
+        private static final int KNOWN_FLAGS = 0x00FFFFFF;
+        public static final AnimationSettings DEFAULT = new ReactionsClientConfig().animationSettings();
+
+        public AnimationSettings {
+            flags &= KNOWN_FLAGS;
+            blinkIntervalTicks = clamp(blinkIntervalTicks, 20, 400);
+            blinkDurationTicks = clamp(blinkDurationTicks, 1, 20);
+        }
+
+        public boolean enabled(Animation animation) {
+            return (flags & animation.mask) != 0;
+        }
     }
 
     public enum DisabledEye {

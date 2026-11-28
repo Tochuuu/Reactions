@@ -28,6 +28,14 @@ configure(subprojects.findAll { it.name != 'paper-plugin' }) {
     }
 
     repositories {
+        maven {
+            // Predeclare this to keep Loom from excluding Mojang's patched LWJGL.
+            name = 'MavenCentralLWJGL'
+            url = 'https://repo.maven.apache.org/maven2/'
+            content {
+                includeGroup 'org.lwjgl'
+            }
+        }
         // Add repositories to retrieve artifacts from in here.
         // You should only use this when depending on other mods because
         // Loom adds the essential maven repositories to download Minecraft and libraries from automatically.

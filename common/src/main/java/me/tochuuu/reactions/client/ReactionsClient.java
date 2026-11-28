@@ -2,6 +2,8 @@ package me.tochuuu.reactions.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import me.tochuuu.reactions.Reactions;
+import me.tochuuu.reactions.client.ReactionsClientConfig.Animation;
+import me.tochuuu.reactions.client.ReactionsClientConfig.AnimationSettings;
 import me.tochuuu.reactions.network.ReactionsNetworking;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -152,15 +154,19 @@ public final class ReactionsClient {
         }
 
         public ManualEyeControl filtered(ReactionsClientConfig config) {
+            return filtered(config.animationSettings());
+        }
+
+        public ManualEyeControl filtered(AnimationSettings settings) {
             boolean poseEnabled = switch (pose) {
                 case OPEN -> true;
-                case CLOSE_BOTH, CLOSE_RIGHT, CLOSE_LEFT -> config.animateManualClosing;
-                case SQUINT -> config.animateManualSquinting;
-                case WIDEN -> config.animateManualWidening;
+                case CLOSE_BOTH, CLOSE_RIGHT, CLOSE_LEFT -> settings.enabled(Animation.MANUAL_CLOSING);
+                case SQUINT -> settings.enabled(Animation.MANUAL_SQUINTING);
+                case WIDEN -> settings.enabled(Animation.MANUAL_WIDENING);
             };
             return new ManualEyeControl(poseEnabled ? pose : Pose.OPEN,
-                config.animateManualLooking ? look : 0,
-                config.animateSkepticalExpression ? eyebrow : 0);
+                settings.enabled(Animation.MANUAL_LOOKING) ? look : 0,
+                settings.enabled(Animation.SKEPTICAL) ? eyebrow : 0);
         }
 
         public boolean closesEyes() {

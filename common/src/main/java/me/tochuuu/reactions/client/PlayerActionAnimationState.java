@@ -1,5 +1,7 @@
 package me.tochuuu.reactions.client;
 
+import me.tochuuu.reactions.client.ReactionsClientConfig.Animation;
+import me.tochuuu.reactions.client.ReactionsClientConfig.AnimationSettings;
 import me.tochuuu.reactions.network.ReactionsNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
@@ -65,11 +67,15 @@ public final class PlayerActionAnimationState {
 
     public static void onClientTick(Minecraft client) {
         ReactionsClientConfig config = ReactionsClientConfig.get();
-        if (client.level == null || !config.enabled || !config.animateAfk) {
+        if (client.level == null || !config.enabled) {
             ACTIVITY.clear();
             return;
         }
         for (Player player : client.level.players()) {
+            if (!animationSettings(player, config).enabled(Animation.TIRED)) {
+                ACTIVITY.remove(player);
+                continue;
+            }
             boolean manual = player == client.player ? ReactionsClient.manualEyeControl().active()
                 : ReactionsNetworking.remoteManualEyeControl(player.getId()) != 0;
             boolean input = player == client.player && (client.player.input.keyPresses.forward()
@@ -100,7 +106,7 @@ public final class PlayerActionAnimationState {
     private static boolean sunSquint(Avatar player, float partialTick) {
         ReactionsClientConfig config = ReactionsClientConfig.get();
         Level level = player.level();
-        if (!config.enabled || !config.animateSunSquint || player.isSleeping() || player.isDeadOrDying()
+        if (!config.enabled || !animationSettings(player, config).enabled(Animation.SUN_SQUINT) || player.isSleeping() || player.isDeadOrDying()
             || level.dimensionType().skybox() != DimensionType.Skybox.OVERWORLD
             || level.getRainLevel(partialTick) > 0.2F || level.getThunderLevel(partialTick) > 0.2F
             || player.isEyeInFluid(FluidTags.WATER) || player.isEyeInFluid(FluidTags.LAVA)) {
@@ -128,6 +134,11 @@ public final class PlayerActionAnimationState {
             ClipContext.Block.VISUAL, ClipContext.Fluid.ANY, player)).getType() == HitResult.Type.MISS;
         SUN_VISIBILITY.put(player, new SunVisibilitySample(player.tickCount, visible));
         return visible;
+    }
+
+    private static AnimationSettings animationSettings(Avatar player, ReactionsClientConfig config) {
+        boolean isSelf = player == Minecraft.getInstance().player;
+        return config.animationSettings(isSelf ? null : ReactionsNetworking.remoteConfig(player.getId()));
     }
 
     private static MouthUseAnimation mouthUseAnimation(Avatar player) {

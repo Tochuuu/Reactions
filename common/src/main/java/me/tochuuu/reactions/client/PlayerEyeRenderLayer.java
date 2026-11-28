@@ -2,6 +2,8 @@ package me.tochuuu.reactions.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import me.tochuuu.reactions.client.ReactionsClientConfig.Animation;
+import me.tochuuu.reactions.client.ReactionsClientConfig.AnimationSettings;
 import me.tochuuu.reactions.mixin.ModelPartAccessor;
 import me.tochuuu.reactions.network.ReactionsNetworking;
 import net.minecraft.client.Minecraft;
@@ -99,6 +101,7 @@ public final class PlayerEyeRenderLayer extends RenderLayer<AvatarRenderState, P
         Minecraft minecraft = Minecraft.getInstance();
         boolean isSelf = preview != null || minecraft.player != null && minecraft.player.getId() == state.id;
         RemoteEyeConfig remoteConfig = isSelf ? null : ReactionsNetworking.remoteConfig(state.id);
+        AnimationSettings animations = config.animationSettings(remoteConfig);
         Identifier texture = state.skin.body().texturePath();
         boolean canSyncWithServer = preview == null && ReactionsNetworking.canSyncWithServer();
         ReactionsClientConfig.PlayerOverride playerOverride = !isSelf && remoteConfig == null && !canSyncWithServer
@@ -116,54 +119,54 @@ public final class PlayerEyeRenderLayer extends RenderLayer<AvatarRenderState, P
 
         RenderType renderType = renderType(texture);
         boolean animationsEnabled = preview != null || (isSelf ? config.animateSelf : config.animateOthers);
-        boolean mouthAnimationsEnabled = animationsEnabled && config.animateMouth;
+        boolean mouthAnimationsEnabled = animationsEnabled && animations.enabled(Animation.MOUTH);
         boolean sleeping = preview != null ? preview.is(PreviewAnimation.SLEEPING) : state.hasPose(Pose.SLEEPING);
         PlayerActionAnimationState.Snapshot actionState = preview != null ? preview.actions() : PlayerActionAnimationState.snapshot(state.id);
-        ReactionsClient.ManualEyeControl manualEyeControl = preview != null ? preview.manualControl().filtered(config) : isSelf
+        ReactionsClient.ManualEyeControl manualEyeControl = preview != null ? preview.manualControl().filtered(animations) : isSelf
             ? ReactionsClient.manualEyeControl()
-            : ReactionsClient.ManualEyeControl.fromNetwork(ReactionsNetworking.remoteManualEyeControl(state.id)).filtered(config);
+            : ReactionsClient.ManualEyeControl.fromNetwork(ReactionsNetworking.remoteManualEyeControl(state.id)).filtered(animations);
         boolean manualEyeActive = animationsEnabled && !sleeping && manualEyeControl.active();
         boolean manualWideEyes = manualEyeActive && manualEyeControl.surprisesEyes();
-        boolean afkEyes = animationsEnabled && config.animateAfk && actionState.afk() && !sleeping && !manualEyeActive
-            && !state.isUsingItem && !(config.animateFalling && actionState.fallingSurprise())
-            && !(config.animateDamage && state.hasRedOverlay);
-        int blockFocusEye = animationsEnabled && config.animateBlockFocus
+        boolean afkEyes = animationsEnabled && animations.enabled(Animation.TIRED) && actionState.afk() && !sleeping && !manualEyeActive
+            && !state.isUsingItem && !(animations.enabled(Animation.FALLING) && actionState.fallingSurprise())
+            && !(animations.enabled(Animation.DAMAGE) && state.hasRedOverlay);
+        int blockFocusEye = animationsEnabled && animations.enabled(Animation.BLOCK_FOCUS)
             ? preview != null ? preview.blockFocus() : blockFocusEye(state.id, isSelf) : 0;
-        int mountedEyeLook = animationsEnabled && config.animateVehicleLook ? mountedBackEye(actionState) : 0;
+        int mountedEyeLook = animationsEnabled && animations.enabled(Animation.VEHICLE_LOOK) ? mountedBackEye(actionState) : 0;
         IdleEyeAnimation idle = IdleEyeAnimation.NONE;
         if (preview != null) {
-            if (config.animateIdleLookBlinking && preview.animation == PreviewAnimation.IDLE_LOOK_BLINKING) {
-                int cycleLength = Math.max(80, IDLE_LOOK_ANIMATION_TICKS + config.blinkDurationTicks * 3 + 24);
+            if (animations.enabled(Animation.IDLE_LOOK_BLINKING) && preview.animation == PreviewAnimation.IDLE_LOOK_BLINKING) {
+                int cycleLength = Math.max(80, IDLE_LOOK_ANIMATION_TICKS + animations.blinkDurationTicks() * 3 + 24);
                 int phase = Math.floorMod((int) preview.ageInTicks, cycleLength);
-                idle = idleLookFrame(phase - 12, config.blinkDurationTicks);
-            } else if (config.animateIdleLooking && preview.is(PreviewAnimation.IDLE_LOOKING)) {
+                idle = idleLookFrame(phase - 12, animations.blinkDurationTicks());
+            } else if (animations.enabled(Animation.IDLE_LOOKING) && preview.is(PreviewAnimation.IDLE_LOOKING)) {
                 idle = new IdleEyeAnimation(preview.horizontalLook(), false, true);
             }
-        } else if (!(config.animateIdleLooking || config.animateIdleLookBlinking) || !animationsEnabled || sleeping || afkEyes) {
+        } else if (!(animations.enabled(Animation.IDLE_LOOKING) || animations.enabled(Animation.IDLE_LOOK_BLINKING)) || !animationsEnabled || sleeping || afkEyes) {
             IDLE_STARTED_AT.remove(state.id);
         } else if (blockFocusEye == 0 && mountedEyeLook == 0) {
-            idle = idleEyeAnimation(state, config.animateIdleLookBlinking ? config.blinkDurationTicks : 0);
+            idle = idleEyeAnimation(state, animations.enabled(Animation.IDLE_LOOK_BLINKING) ? animations.blinkDurationTicks() : 0);
         }
-        boolean idleBlink = config.animateIdleLookBlinking && idle.active;
+        boolean idleBlink = animations.enabled(Animation.IDLE_LOOK_BLINKING) && idle.active;
         boolean blinking = !manualEyeActive && !sleeping && animationsEnabled
-            && (config.animateLanding && actionState.landingBlink()
+            && (animations.enabled(Animation.LANDING) && actionState.landingBlink()
                 || (idleBlink ? idle.blinking : afkEyes ? isAfkBlinking(state)
-                    : config.animateBlinking && (preview != null ? preview.blinking() : isBlinking(state, config))));
+                    : animations.enabled(Animation.BLINKING) && (preview != null ? preview.blinking() : isBlinking(state, animations))));
         int eyeLook = blinking ? 0
             : blockFocusEye != 0 ? blockFocusEye : mountedEyeLook != 0 ? mountedEyeLook : idle.look;
-        HumanoidArm spyglassArm = config.animateSpyglass
+        HumanoidArm spyglassArm = animations.enabled(Animation.SPYGLASS)
             ? preview != null ? preview.is(PreviewAnimation.SPYGLASS) ? HumanoidArm.LEFT : null : spyglassUseArm(state) : null;
         HumanoidArm bowArm = bowUseArm(state);
-        boolean bowSquint = config.animateBowShooting && (preview != null ? preview.is(PreviewAnimation.BOW_SQUINT) : isBowFullyDrawn(state, bowArm));
-        DamageEyeReaction damageReaction = preview != null ? preview.damage(config)
-            : damageReaction(state.id, animationsEnabled && config.animateDamage && state.hasRedOverlay, state.ageInTicks);
-        boolean fallingSurprise = animationsEnabled && config.animateFalling && actionState.fallingSurprise() || manualWideEyes
+        boolean bowSquint = animations.enabled(Animation.BOW_SQUINT) && (preview != null ? preview.is(PreviewAnimation.BOW_SQUINT) : isBowFullyDrawn(state, bowArm));
+        DamageEyeReaction damageReaction = preview != null ? preview.damage(animations)
+            : damageReaction(state.id, animationsEnabled && animations.enabled(Animation.DAMAGE) && state.hasRedOverlay, state.ageInTicks);
+        boolean fallingSurprise = animationsEnabled && animations.enabled(Animation.FALLING) && actionState.fallingSurprise() || manualWideEyes
             || preview != null && config.showEyebrows && preview.is(PreviewAnimation.EYEBROWS);
         boolean hurtSclera = damageReaction == DamageEyeReaction.SCLERA || fallingSurprise;
-        boolean automaticSquint = config.animateSunSquint && actionState.sunSquint() || afkEyes
-            || config.animateLowHealth && actionState.lowHealth();
+        boolean automaticSquint = animations.enabled(Animation.SUN_SQUINT) && actionState.sunSquint() || afkEyes
+            || animations.enabled(Animation.LOW_HEALTH) && actionState.lowHealth();
         boolean squinting = bowSquint || animationsEnabled && automaticSquint && !manualEyeActive && !hurtSclera;
-        boolean sleepingEyes = animationsEnabled && config.animateSleeping && sleeping;
+        boolean sleepingEyes = animationsEnabled && animations.enabled(Animation.SLEEPING) && sleeping;
         EyeExpression leftEye = eyeExpression(sleepingEyes, animationsEnabled, blinking, spyglassArm == HumanoidArm.LEFT, squinting);
         EyeExpression rightEye = eyeExpression(sleepingEyes, animationsEnabled, blinking, spyglassArm == HumanoidArm.RIGHT, squinting);
         if (damageReaction == DamageEyeReaction.CLOSED) {
@@ -230,11 +233,11 @@ public final class PlayerEyeRenderLayer extends RenderLayer<AvatarRenderState, P
             ReactionsClientConfig.EyeSkinLayer colorLayer = eyes.separateEyelidColors ? eyes.rightEyelidColorSkinLayer : eyes.eyelidColorSkinLayer;
             submitLayeredEye(poseStack, collector, renderType, light, overlay, eyes.rightEyeX, eyes.rightEyeY, colorX, colorY, eyes.eyeWidth, eyes.eyeHeight, eyes.rightEyeSkinLayer, colorLayer, rightEye, eyeLook, EyeSide.RIGHT, hurtSclera, eyelidColor, eyelidStyle.texturedEyelids);
         }
-        if (mouthAnimationsEnabled && config.animateAdvancements
+        if (mouthAnimationsEnabled && animations.enabled(Animation.ADVANCEMENTS)
             && (preview != null ? preview.is(PreviewAnimation.ADVANCEMENTS) : AdvancementMouthReaction.active(state.id))) {
             submitAdvancementMouth(poseStack, collector, renderType, light, overlay, eyes);
         } else if (eyes.mouthEnabled || config.showMouth) {
-            if (mouthAnimationsEnabled && mouthUseAnimationEnabled(actionState.mouthUseAnimation(), config)) {
+            if (mouthAnimationsEnabled && mouthUseAnimationEnabled(actionState.mouthUseAnimation(), animations)) {
                 submitUseMouth(poseStack, collector, renderType, light, overlay, eyes, actionState.mouthUseAnimation(), state.ageInTicks, state.id);
             } else {
                 submitMouth(poseStack, collector, renderType, light, overlay, eyes);
@@ -245,14 +248,15 @@ public final class PlayerEyeRenderLayer extends RenderLayer<AvatarRenderState, P
 
     private void submitMouthOnly(PoseStack poseStack, SubmitNodeCollector collector, int light, AvatarRenderState state, RenderType renderType, boolean animationsEnabled, EyeSettings eyes) {
         ReactionsClientConfig config = ReactionsClientConfig.get();
+        AnimationSettings animations = config.animationSettings();
         poseStack.pushPose();
         translateToFacePose(poseStack);
         int overlay = ReactionsClientConfig.get().cleanEyelidColor ? OverlayTexture.NO_OVERLAY : OverlayTexture.pack(0.0F, state.hasRedOverlay);
-        if (animationsEnabled && config.animateAdvancements && AdvancementMouthReaction.active(state.id)) {
+        if (animationsEnabled && animations.enabled(Animation.ADVANCEMENTS) && AdvancementMouthReaction.active(state.id)) {
             submitAdvancementMouth(poseStack, collector, renderType, light, overlay, eyes);
         } else {
             PlayerActionAnimationState.Snapshot actionState = PlayerActionAnimationState.snapshot(state.id);
-            if (animationsEnabled && mouthUseAnimationEnabled(actionState.mouthUseAnimation(), config)) {
+            if (animationsEnabled && mouthUseAnimationEnabled(actionState.mouthUseAnimation(), animations)) {
                 submitUseMouth(poseStack, collector, renderType, light, overlay, eyes, actionState.mouthUseAnimation(), state.ageInTicks, state.id);
             } else {
                 submitMouth(poseStack, collector, renderType, light, overlay, eyes);
@@ -296,8 +300,8 @@ public final class PlayerEyeRenderLayer extends RenderLayer<AvatarRenderState, P
             return is(PreviewAnimation.BLOCK_FOCUS) ? phase() < 30 ? DIRECT_BLOCK_FOCUS_DOWN_SIGNAL : DIRECT_BLOCK_FOCUS_UP_SIGNAL : 0;
         }
 
-        private DamageEyeReaction damage(ReactionsClientConfig config) {
-            return config.animateDamage && is(PreviewAnimation.DAMAGE)
+        private DamageEyeReaction damage(AnimationSettings animations) {
+            return animations.enabled(Animation.DAMAGE) && is(PreviewAnimation.DAMAGE)
                 ? phase() < 30 ? DamageEyeReaction.CLOSED : DamageEyeReaction.SCLERA : DamageEyeReaction.NONE;
         }
 
@@ -327,12 +331,12 @@ public final class PlayerEyeRenderLayer extends RenderLayer<AvatarRenderState, P
         }
     }
 
-    private static boolean mouthUseAnimationEnabled(PlayerActionAnimationState.MouthUseAnimation animation, ReactionsClientConfig config) {
+    private static boolean mouthUseAnimationEnabled(PlayerActionAnimationState.MouthUseAnimation animation, AnimationSettings animations) {
         return switch (animation) {
             case NONE -> false;
-            case EATING -> config.animateEating;
-            case DRINKING -> config.animateDrinking;
-            case WHISTLING -> config.animateHorn;
+            case EATING -> animations.enabled(Animation.EATING);
+            case DRINKING -> animations.enabled(Animation.DRINKING);
+            case WHISTLING -> animations.enabled(Animation.HORN);
         };
     }
 
@@ -1286,13 +1290,13 @@ public final class PlayerEyeRenderLayer extends RenderLayer<AvatarRenderState, P
         return 0;
     }
 
-    private static boolean isBlinking(AvatarRenderState state, ReactionsClientConfig config) {
-        int baseInterval = Math.max(20, config.blinkIntervalTicks);
+    private static boolean isBlinking(AvatarRenderState state, AnimationSettings animations) {
+        int baseInterval = animations.blinkIntervalTicks();
         int randomWindow = Math.max(20, baseInterval / 2);
         int blinkIndex = Math.max(0, (int) state.ageInTicks / baseInterval);
         int interval = baseInterval + seededOffset(state.id, blinkIndex, randomWindow);
         int phase = Math.floorMod((int) state.ageInTicks + seededOffset(state.id, blinkIndex + 31, randomWindow), interval);
-        return phase < config.blinkDurationTicks;
+        return phase < animations.blinkDurationTicks();
     }
 
     private static boolean isAfkBlinking(AvatarRenderState state) {

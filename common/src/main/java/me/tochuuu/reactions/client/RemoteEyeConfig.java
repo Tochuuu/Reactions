@@ -32,7 +32,8 @@ public record RemoteEyeConfig(
     int rightEyelidColorX,
     int rightEyelidColorY,
     ReactionsClientConfig.EyeSkinLayer rightEyelidColorSkinLayer,
-    boolean rightEyelidIsMain
+    boolean rightEyelidIsMain,
+    ReactionsClientConfig.AnimationSettings animationSettings
 ) {
     public RemoteEyeConfig {
         eyeWidth = ReactionsClientConfig.clampEyeWidth(eyeWidth);
@@ -63,6 +64,9 @@ public record RemoteEyeConfig(
         rightEyelidColorY = Math.max(0, Math.min(63, rightEyelidColorY));
         if (rightEyelidColorSkinLayer == null) {
             rightEyelidColorSkinLayer = eyelidColorSkinLayer;
+        }
+        if (animationSettings == null) {
+            animationSettings = ReactionsClientConfig.AnimationSettings.DEFAULT;
         }
     }
 }

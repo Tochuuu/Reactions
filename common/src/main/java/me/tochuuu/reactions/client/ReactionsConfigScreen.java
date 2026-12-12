@@ -27,7 +27,6 @@ public final class ReactionsConfigScreen extends Screen {
     private static final int FACE_PANEL_GAP = 18;
     private static final int GAP = 8;
     private static final int BUTTON_HEIGHT = 20;
-    private static final int DENSE_LAYOUT_HEIGHT = 300;
     private static final int SIZE_LIMIT_MESSAGE_TICKS = 60;
     private static final int MOUTH_PIXELS = 2;
 
@@ -47,10 +46,11 @@ public final class ReactionsConfigScreen extends Screen {
     private int manualWarningY;
     private int manualWarningWidth;
     private int manualWarningHeight;
+    private int contentTop;
+    private int titleY = 12;
     private int layoutButtonHeight = BUTTON_HEIGHT;
     private int sizeLimitMessageTicks;
     private boolean compactLayout;
-    private boolean denseLayout;
     private ReactionsClientConfig.EyeSkinLayer previewEyeSkinLayer;
     private GameProfile menuSkinProfile;
     private Supplier<PlayerSkin> menuSkinLookup;
@@ -66,46 +66,52 @@ public final class ReactionsConfigScreen extends Screen {
             mode = EditMode.EYEDROPPER;
         }
         layoutButtonHeight = BUTTON_HEIGHT;
-        denseLayout = false;
+        titleY = this.height < 220 ? 4 : 12;
+        int headerGap = this.height < 220 ? 2 : 8;
+        contentTop = titleY + this.font.lineHeight + headerGap;
+        if (ReactionsClient.manualEyeKeysUnbound()) {
+            updateManualWarningBounds(Component.translatable("gui.reactions.manual_eye_keys_unbound"));
+            contentTop = manualWarningY + manualWarningHeight + headerGap;
+        }
         compactLayout = this.width < PANEL_WIDTH + MIN_FACE_SIZE + 48 || this.height < 220;
         if (compactLayout) {
             initCompact();
             return;
         }
 
-        initSideBySide(this.height < DENSE_LAYOUT_HEIGHT);
+        initSideBySide();
     }
 
-    private void initSideBySide(boolean denseLayout) {
-        this.denseLayout = denseLayout;
+    private void initSideBySide() {
+        boolean denseLayout = controlHeight(BUTTON_HEIGHT, GAP, 8, 12) > this.height - contentTop - BUTTON_HEIGHT - 24;
         int buttonHeight = denseLayout ? 16 : BUTTON_HEIGHT;
         int rowGap = denseLayout ? 3 : GAP;
-        int sectionGap = denseLayout ? 6 : 14;
-        int actionGap = denseLayout ? 6 : 18;
-        int doneY = denseLayout ? this.height - buttonHeight - 6 : this.height - 26;
-        int controlHeight = buttonHeight * 9 + rowGap * 6 + sectionGap + actionGap;
+        int sectionGap = denseLayout ? 4 : 8;
+        int actionGap = denseLayout ? 6 : 12;
+        if (controlHeight(buttonHeight, rowGap, sectionGap, actionGap) > this.height - contentTop - buttonHeight - 24) {
+            buttonHeight = 12;
+            rowGap = 2;
+            sectionGap = 3;
+            actionGap = 4;
+        }
+        int doneY = this.height - buttonHeight - 8;
+        int controlHeight = controlHeight(buttonHeight, rowGap, sectionGap, actionGap);
 
         layoutButtonHeight = buttonHeight;
-        int availableFaceWidth = this.width - PANEL_WIDTH - FACE_PANEL_GAP - 28;
+        panelWidth = Math.min(preferredPanelWidth(), this.width - MIN_FACE_SIZE - FACE_PANEL_GAP - 24);
+        int availableFaceWidth = this.width - panelWidth - FACE_PANEL_GAP - 24;
         int maxFaceSize = denseLayout ? DENSE_FACE_SIZE : BASE_FACE_SIZE;
-        int availableFaceHeight = this.height - (denseLayout ? 56 : 78);
-        faceSize = clamp(Math.min(Math.min(maxFaceSize, availableFaceWidth), availableFaceHeight), MIN_FACE_SIZE, maxFaceSize);
+        int captionHeight = this.font.lineHeight + 4 + this.font.split(Component.translatable("gui.reactions.eye_size_limit_reached"), MIN_FACE_SIZE).size() * this.font.lineHeight;
+        int availableFaceHeight = doneY - contentTop - captionHeight - 8;
+        faceSize = Math.max(8, Math.min(Math.min(maxFaceSize, availableFaceWidth), availableFaceHeight));
         pixelSize = Math.max(1, faceSize / FACE_PIXELS);
         faceSize = pixelSize * FACE_PIXELS;
 
-        int contentWidth = faceSize + FACE_PANEL_GAP + PANEL_WIDTH;
+        int contentWidth = faceSize + FACE_PANEL_GAP + panelWidth;
         faceX = Math.max(12, this.width / 2 - contentWidth / 2);
-        if (denseLayout) {
-            int minPanelY = 28;
-            int maxPanelY = Math.max(minPanelY, doneY - controlHeight - 8);
-            panelY = clamp(this.height / 2 - controlHeight / 2, minPanelY, maxPanelY);
-            faceY = clamp(panelY + controlHeight / 2 - faceSize / 2, 28, Math.max(28, this.height - faceSize - buttonHeight - 10));
-        } else {
-            faceY = Math.max(36, Math.min(this.height - faceSize - 52, this.height / 2 - faceSize / 2));
-            panelY = faceY + 4;
-        }
+        panelY = clamp(this.height / 2 - controlHeight / 2, contentTop, Math.max(contentTop, doneY - controlHeight - 8));
+        faceY = clamp(panelY + controlHeight / 2 - faceSize / 2, contentTop, Math.max(contentTop, doneY - faceSize - captionHeight - 8));
         panelX = faceX + faceSize + FACE_PANEL_GAP;
-        panelWidth = PANEL_WIDTH;
 
         int y = panelY;
         int half = (panelWidth - GAP) / 2;
@@ -132,7 +138,8 @@ public final class ReactionsConfigScreen extends Screen {
         addEyelidColorButtons(panelX + half + GAP, y, half, buttonHeight);
 
         y += buttonHeight + sectionGap;
-        sizeHeaderY = y - Math.max(4, sectionGap);
+        sizeHeaderY = y;
+        y += this.font.lineHeight + 6;
         eyeWidthRowY = y;
         addSizeButton(panelX + panelWidth - buttonHeight * 2 - 6, y, true, -1, buttonHeight);
         addSizeButton(panelX + panelWidth - buttonHeight, y, true, 1, buttonHeight);
@@ -142,7 +149,7 @@ public final class ReactionsConfigScreen extends Screen {
         addSizeButton(panelX + panelWidth - buttonHeight * 2 - 6, y, false, -1, buttonHeight);
         addSizeButton(panelX + panelWidth - buttonHeight, y, false, 1, buttonHeight);
 
-        int actionY = denseLayout ? y + buttonHeight + actionGap : Math.min(this.height - 50, y + buttonHeight + actionGap);
+        int actionY = y + buttonHeight + actionGap;
         addRenderableWidget(Button.builder(Component.translatable("gui.reactions.button.animations"), button -> {
             if (this.minecraft != null) {
                 this.minecraft.setScreen(new ReactionsAnimationsScreen(this));
@@ -162,25 +169,36 @@ public final class ReactionsConfigScreen extends Screen {
     }
 
     private void initCompact() {
-        boolean ultraCompact = this.height < 180;
-        boolean shortWindow = this.height < 232;
-        int buttonHeight = ultraCompact ? 12 : shortWindow ? 14 : 16;
-        int rowGap = ultraCompact ? 1 : shortWindow ? 2 : 3;
-        int topY = ultraCompact ? 12 : shortWindow ? 18 : 24;
-        int faceGap = ultraCompact ? 4 : shortWindow ? 8 : 16;
-        int maxFaceSize = ultraCompact ? 24 : shortWindow ? 32 : COMPACT_FACE_SIZE;
-        int minFaceSize = ultraCompact ? 16 : shortWindow ? 24 : 40;
-        int sizeGap = ultraCompact ? 4 : 7;
-        int actionGap = ultraCompact ? 1 : shortWindow ? 3 : 6;
-        int controlsHeight = buttonHeight * 9 + rowGap * 6 + sizeGap + actionGap;
+        int buttonHeight = 16;
+        int rowGap = 3;
+        int faceGap = 8;
+        int sizeGap = 4;
+        int actionGap = 6;
+        if (controlHeight(buttonHeight, rowGap, sizeGap, actionGap) + 32 + faceGap > this.height - contentTop - 8) {
+            buttonHeight = 14;
+            rowGap = 2;
+            sizeGap = 3;
+            actionGap = 4;
+        }
+        if (controlHeight(buttonHeight, rowGap, sizeGap, actionGap) + 24 + faceGap > this.height - contentTop - 8) {
+            buttonHeight = 12;
+            actionGap = 3;
+        }
+        if (controlHeight(buttonHeight, rowGap, sizeGap, actionGap) + 24 + faceGap > this.height - contentTop - 8) {
+            rowGap = 1;
+            faceGap = 4;
+            sizeGap = 2;
+            actionGap = 1;
+        }
+        int controlsHeight = controlHeight(buttonHeight, rowGap, sizeGap, actionGap);
 
-        faceSize = Math.min(maxFaceSize, Math.max(minFaceSize, Math.min(this.width - 24, this.height - topY - faceGap - controlsHeight - 4)));
+        faceSize = Math.max(8, Math.min(COMPACT_FACE_SIZE, Math.min(this.width - 24, this.height - contentTop - faceGap - controlsHeight - 8)));
         pixelSize = Math.max(1, faceSize / FACE_PIXELS);
         faceSize = pixelSize * FACE_PIXELS;
         faceX = Math.max(8, this.width / 2 - faceSize / 2);
-        faceY = topY;
+        faceY = contentTop;
 
-        panelWidth = Math.min(shortWindow ? 256 : 300, this.width - 16);
+        panelWidth = Math.min(preferredPanelWidth(), this.width - 16);
         panelX = Math.max(8, this.width / 2 - panelWidth / 2);
         panelY = faceY + faceSize + faceGap;
 
@@ -211,7 +229,8 @@ public final class ReactionsConfigScreen extends Screen {
         addEyelidOptionsButton(panelX + half + GAP, y, half, buttonHeight);
 
         y += buttonHeight + sizeGap;
-        sizeHeaderY = y - Math.max(4, sizeGap);
+        sizeHeaderY = y;
+        y += this.font.lineHeight + 6;
         eyeWidthRowY = y;
         addSizeButton(panelX + panelWidth - buttonHeight * 2 - 6, y, true, -1, buttonHeight);
         addSizeButton(panelX + panelWidth - buttonHeight, y, true, 1, buttonHeight);
@@ -238,6 +257,16 @@ public final class ReactionsConfigScreen extends Screen {
             ReactionsClientConfig.save();
             onClose();
         }).bounds(panelX + (third + GAP) * 2, bottomY, third, buttonHeight).build());
+    }
+
+    private int controlHeight(int buttonHeight, int rowGap, int sectionGap, int actionGap) {
+        return buttonHeight * 9 + rowGap * 6 + sectionGap + this.font.lineHeight + 6 + actionGap;
+    }
+
+    private int preferredPanelWidth() {
+        int widest = Math.max(this.font.width(toggleText("gui.reactions.self_anims", false)),
+            this.font.width(toggleText("gui.reactions.other_anims", false)));
+        return Math.max(PANEL_WIDTH, (widest + 14) * 2 + GAP);
     }
 
     private void addToggle(int x, int y, int width, Component text, Runnable toggle) {
@@ -324,13 +353,17 @@ public final class ReactionsConfigScreen extends Screen {
         ReactionsClientConfig config = ReactionsClientConfig.get();
         super.render(graphics, mouseX, mouseY, partialTick);
 
-        graphics.drawString(this.font, this.title, this.width / 2 - this.font.width(this.title) / 2, 12, 0xFFFFFFFF);
+        graphics.drawString(this.font, this.title, this.width / 2 - this.font.width(this.title) / 2, titleY, 0xFFFFFFFF);
         if (ReactionsClient.manualEyeKeysUnbound()) {
             Component warning = Component.translatable("gui.reactions.manual_eye_keys_unbound");
             updateManualWarningBounds(warning);
             boolean hovered = isInsideManualWarning(mouseX, mouseY);
             Component renderedWarning = hovered ? warning.copy().withStyle(style -> style.withUnderlined(true)) : warning;
-            graphics.drawString(this.font, renderedWarning, manualWarningX, manualWarningY, hovered ? 0xFFFFE8A3 : 0xFFFFD45A);
+            int warningY = manualWarningY;
+            for (var line : this.font.split(renderedWarning, Math.max(1, this.width - 24))) {
+                graphics.drawString(this.font, line, this.width / 2 - this.font.width(line) / 2, warningY, hovered ? 0xFFFFE8A3 : 0xFFFFD45A);
+                warningY += this.font.lineHeight;
+            }
         }
 
         ReactionsClientConfig.EyeSkinLayer previewLayer = previewEyeSkinLayer();
@@ -348,10 +381,10 @@ public final class ReactionsConfigScreen extends Screen {
         }
 
         int labelY = faceY + faceSize + 8;
-        if (!compactLayout && !denseLayout) {
+        if (!compactLayout) {
             graphics.drawString(this.font, Component.translatable("gui.reactions.eye_size_value", config.eyeWidth, config.eyeHeight), faceX, labelY, 0xFFA0A0A0);
             if (sizeLimitMessageTicks > 0) {
-                graphics.drawString(this.font, Component.translatable("gui.reactions.eye_size_limit_reached"), faceX, labelY + 10, 0xFFFF6060);
+                graphics.drawWordWrap(this.font, Component.translatable("gui.reactions.eye_size_limit_reached"), faceX, labelY + this.font.lineHeight + 4, faceSize, 0xFFFF6060);
             }
         }
         int rowTextOffset = Math.max(2, (layoutButtonHeight - 9) / 2);
@@ -520,10 +553,10 @@ public final class ReactionsConfigScreen extends Screen {
     }
 
     private void updateManualWarningBounds(Component warning) {
-        manualWarningWidth = this.font.width(warning);
-        manualWarningHeight = 9;
+        manualWarningWidth = Math.min(Math.max(1, this.width - 24), this.font.width(warning));
+        manualWarningHeight = this.font.split(warning, manualWarningWidth).size() * this.font.lineHeight;
         manualWarningX = this.width / 2 - manualWarningWidth / 2;
-        manualWarningY = Math.max(24, Math.min(this.height - 42, panelY - 12));
+        manualWarningY = titleY + this.font.lineHeight + (this.height < 220 ? 2 : 6);
     }
 
     private boolean isInsideManualWarning(double mouseX, double mouseY) {
@@ -555,11 +588,22 @@ public final class ReactionsConfigScreen extends Screen {
     }
 
     private Component selfAnimationText() {
-        return toggleText("gui.reactions.self_anims", ReactionsClientConfig.get().animateSelf);
+        return animationToggleText("gui.reactions.self_anims", ReactionsClientConfig.get().animateSelf);
     }
 
     private Component otherAnimationText() {
-        return toggleText("gui.reactions.other_anims", ReactionsClientConfig.get().animateOthers);
+        return animationToggleText("gui.reactions.other_anims", ReactionsClientConfig.get().animateOthers);
+    }
+
+    private Component animationToggleText(String labelKey, boolean enabled) {
+        Component full = toggleText(labelKey, enabled);
+        int availableWidth = (panelWidth - GAP) / 2 - 12;
+        if (this.font.width(full) <= availableWidth) {
+            return full;
+        }
+        Component shortState = Component.translatable("gui.reactions.toggle", Component.translatable(labelKey), onOffShort(enabled));
+        return this.font.width(shortState) <= availableWidth ? shortState
+            : Component.translatable("gui.reactions.toggle", Component.translatable(labelKey + ".short"), onOffShort(enabled));
     }
 
     private Component mouthText() {

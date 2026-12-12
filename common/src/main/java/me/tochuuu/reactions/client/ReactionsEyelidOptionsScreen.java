@@ -8,7 +8,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.PlayerSkin;
@@ -117,9 +117,9 @@ public final class ReactionsEyelidOptionsScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
         ReactionsClientConfig config = ReactionsClientConfig.get();
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
 
         graphics.text(this.font, this.title, this.width / 2 - this.font.width(this.title) / 2, 16, 0xFFFFFFFF);
         drawPreview(graphics, skinTexture(), config, previewClosed());
@@ -149,7 +149,7 @@ public final class ReactionsEyelidOptionsScreen extends Screen {
     }
 
     private void drawPreview(GuiGraphicsExtractor graphics, Identifier texture, ReactionsClientConfig config, boolean closed) {
-        graphics.blit(RenderPipelines.GUI_TEXTURED, texture, previewX, previewY, FACE_U, FACE_V, previewSize, previewSize, FACE_PIXELS, FACE_PIXELS, SKIN_SIZE, SKIN_SIZE);
+        graphics.blit(GuiPipeline.TEXTURED, texture, previewX, previewY, FACE_U, FACE_V, previewSize, previewSize, FACE_PIXELS, FACE_PIXELS, SKIN_SIZE, SKIN_SIZE);
         if (closed) {
             if (!config.disabledEye.disablesLeftEye()) {
                 drawClosedEye(graphics, texture, config.leftEyeX, config.leftEyeY, config, false);
@@ -182,7 +182,7 @@ public final class ReactionsEyelidOptionsScreen extends Screen {
         int sourceX = rightColor ? config.rightEyelidColorX : config.eyelidColorX;
         int sourceY = rightColor ? config.rightEyelidColorY : config.eyelidColorY;
         ReactionsClientConfig.EyeSkinLayer layer = rightColor ? config.rightEyelidColorSkinLayer : config.eyelidColorSkinLayer;
-        graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, ReactionsClientConfig.eyeSourceX(sourceX, layer), clamp(sourceY, 0, SKIN_SIZE - 1), width, height, 1, 1, SKIN_SIZE, SKIN_SIZE);
+        graphics.blit(GuiPipeline.TEXTURED, texture, x, y, ReactionsClientConfig.eyeSourceX(sourceX, layer), clamp(sourceY, 0, SKIN_SIZE - 1), width, height, 1, 1, SKIN_SIZE, SKIN_SIZE);
         if (tintAlpha > 0) {
             graphics.fill(x, y, x + width, y + height, tintAlpha << 24);
         }

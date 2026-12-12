@@ -112,8 +112,8 @@ public final class ReactionsAnimationsScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         Component heading = previewOpen ? Component.translatable("screen.reactions.animation_preview") : this.title;
         graphics.text(this.font, heading, this.width / 2 - this.font.width(heading) / 2, titleY(), 0xFFFFFFFF);
         if (previewOpen) {

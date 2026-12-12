@@ -16,7 +16,7 @@ displayTest = "IGNORE_ALL_VERSION"
 [[dependencies.reactions]]
 modId = "neoforge"
 type = "required"
-versionRange = "[21,)"
+versionRange = "[26.4.0.24-beta,)"
 ordering = "NONE"
 side = "CLIENT"
 

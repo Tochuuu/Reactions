@@ -9,7 +9,7 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
@@ -353,15 +353,15 @@ public final class ReactionsConfigScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
         ReactionsClientConfig config = ReactionsClientConfig.get();
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
 
         graphics.text(this.font, this.title, this.width / 2 - this.font.width(this.title) / 2, titleY, 0xFFFFFFFF);
         if (ReactionsClient.manualEyeKeysUnbound()) {
             Component warning = Component.translatable("gui.reactions.manual_eye_keys_unbound");
             updateManualWarningBounds(warning);
-            boolean hovered = isInsideManualWarning(mouseX, mouseY);
+            boolean hovered = isInsideManualWarning(graphics.mouseX(), graphics.mouseY());
             Component renderedWarning = hovered ? warning.copy().withStyle(style -> style.withUnderlined(true)) : warning;
             int warningY = manualWarningY;
             for (var line : this.font.split(renderedWarning, Math.max(1, this.width - 24))) {
@@ -460,10 +460,10 @@ public final class ReactionsConfigScreen extends Screen {
     }
 
     private void drawSkinPreview(GuiGraphicsExtractor graphics, Identifier texture, ReactionsClientConfig.EyeSkinLayer eyeSkinLayer) {
-        graphics.blit(RenderPipelines.GUI_TEXTURED, texture, faceX, faceY, FACE_U, FACE_V, faceSize, faceSize, FACE_PIXELS, FACE_PIXELS, SKIN_SIZE, SKIN_SIZE);
+        graphics.blit(GuiPipeline.TEXTURED, texture, faceX, faceY, FACE_U, FACE_V, faceSize, faceSize, FACE_PIXELS, FACE_PIXELS, SKIN_SIZE, SKIN_SIZE);
         if (eyeSkinLayer == ReactionsClientConfig.EyeSkinLayer.OUTER) {
             graphics.fill(faceX, faceY, faceX + faceSize, faceY + faceSize, OUTER_LAYER_BASE_DIM);
-            graphics.blit(RenderPipelines.GUI_TEXTURED, texture, faceX, faceY, ReactionsClientConfig.OUTER_FACE_U, FACE_V, faceSize, faceSize, FACE_PIXELS, FACE_PIXELS, SKIN_SIZE, SKIN_SIZE);
+            graphics.blit(GuiPipeline.TEXTURED, texture, faceX, faceY, ReactionsClientConfig.OUTER_FACE_U, FACE_V, faceSize, faceSize, FACE_PIXELS, FACE_PIXELS, SKIN_SIZE, SKIN_SIZE);
         }
     }
 
@@ -680,7 +680,7 @@ public final class ReactionsConfigScreen extends Screen {
     private void showSizeLimitMessage() {
         sizeLimitMessageTicks = SIZE_LIMIT_MESSAGE_TICKS;
         if (this.minecraft != null) {
-            this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BASS.value(), 0.5F));
+            this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BASS, 0.5F, 0.25F));
         }
     }
 
